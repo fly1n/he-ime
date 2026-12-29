@@ -1,0 +1,13 @@
+{
+  "version": "10.9.c",
+  "files": {
+    "flypy\\flypy.fast.symbols.dict.yaml": "ebea44269ce5e393dc4d83c6171f29ad8c053f2f33a2c519e1270f51675e25bd",
+    "flypy\\flypy.primary.dict.yaml": "f9cd3140df7f10c6f6cea6fbd54b724bea6f8f94a4e085648cb26ab0fae5c251",
+    "flypy\\flypy.secondary.dict.yaml": "494349eef49ef4397f6214e49095e10e620019d966fa355d43050dd6fc72d916",
+    "flypy\\flypy.symbols.dict.yaml": "29e855dd183fb9d3311418a0dcc3a08dd555885f54e2a2c710e9fe00a96fe377",
+    "flypy\\flypy.secondary.short.code.dict.yaml": "bec359491085b5ec476e4f89cd6082d8534919a75350de9cdd36c1a76a7b1644",
+    "flypy\\flypy.full.dict.yaml": "76e12dc5ec43316b8d4f3367498e2fb390ac650ba2fe34f4f704baecd0e1cacb"
+  },
+  "entries": 66605,
+  "full_char": false
+}

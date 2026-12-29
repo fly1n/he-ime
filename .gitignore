@@ -1,0 +1,8 @@
+/target/
+/vendor/
+*.dll
+*.exe
+*.tmp
+
+# The shared dictionary is prepared as its own repository.
+/dict-repo/
