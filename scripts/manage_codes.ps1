@@ -5,6 +5,9 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $directory = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'HeIME'
 $extraPath = Join-Path $directory 'custom.dict.yaml'
 $legacyPath = Join-Path $directory 'extra-codes.tsv'
+$repoUrl = 'https://github.com/fly1n/he-ime-dict.git'
+$repoPath = Join-Path $directory 'dict-repo'
+$repoFile = Join-Path $repoPath 'custom.dict.yaml'
 $utf8 = [Text.UTF8Encoding]::new($false, $true)
 $byteLimit = 256KB
 
@@ -13,7 +16,48 @@ function Read-CodeText([string]$Path) {
     [IO.File]::ReadAllText($Path, $utf8)
 }
 
+function Invoke-Git([string[]]$Arguments) {
+    $oldPrompt = $env:GIT_TERMINAL_PROMPT
+    $env:GIT_TERMINAL_PROMPT = '0'
+    try {
+        $output = & git.exe @Arguments 2>&1
+        if ($LASTEXITCODE -ne 0) {
+            throw ('Git 同步失败：' + ($output -join "`n"))
+        }
+        return $output
+    } finally {
+        $env:GIT_TERMINAL_PROMPT = $oldPrompt
+    }
+}
+
+function Sync-Repository {
+    [void][IO.Directory]::CreateDirectory($directory)
+    if (-not (Test-Path -LiteralPath (Join-Path $repoPath '.git') -PathType Container)) {
+        if (Test-Path -LiteralPath $repoPath) {
+            throw "词库目录已存在但不是 Git 仓库：$repoPath"
+        }
+        Invoke-Git @('clone', $repoUrl, $repoPath) | Out-Null
+    } else {
+        Invoke-Git @('-C', $repoPath, 'pull', '--rebase', '--autostash', 'origin', 'master') | Out-Null
+    }
+    if (-not (Test-Path -LiteralPath $repoFile -PathType Leaf)) {
+        throw "GitHub 词库文件不存在：$repoFile"
+    }
+    Copy-Item -LiteralPath $repoFile -Destination $extraPath -Force
+}
+
+function Push-Repository {
+    Copy-Item -LiteralPath $extraPath -Destination $repoFile -Force
+    Invoke-Git @('-C', $repoPath, 'add', 'custom.dict.yaml') | Out-Null
+    $pending = & git.exe -C $repoPath diff --cached --quiet
+    if ($LASTEXITCODE -eq 0) { return $false }
+    Invoke-Git @('-C', $repoPath, '-c', 'user.name=HeIME Dictionary', '-c', 'user.email=heime-dict@users.noreply.github.com', 'commit', '-m', 'Update custom dictionary') | Out-Null
+    Invoke-Git @('-C', $repoPath, 'push', 'origin', 'master') | Out-Null
+    return $true
+}
+
 function Read-CurrentCodes {
+    Sync-Repository
     if (Test-Path -LiteralPath $extraPath -PathType Leaf) {
         $rows = foreach ($line in ((Read-CodeText $extraPath) -split '\r\n|\n|\r')) {
             if ($line -match '^[^#\t]+\t[a-z;]{1,4}(\t.*)?$') { $line }
@@ -64,7 +108,9 @@ function Save-Codes([string]$Text) {
         } else {
             [IO.File]::Move($temporary, $extraPath)
         }
+        $pushed = Push-Repository
         $script:loadedText = $Text
+        return $pushed
     } finally {
         $lock.Dispose()
         if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) }
@@ -135,9 +181,9 @@ Show-Codes $script:loadedText
 $save.Add_Click({
     try {
         $text = ConvertTo-Codes $editor.Text
-        Save-Codes $text
+        $pushed = Save-Codes $text
         Show-Codes $text
-        $status.Text = '已保存。切回要打字的应用，下一轮输入就会加载。'
+        $status.Text = if ($pushed) { '已保存并推送到 GitHub。切回应用后下一轮输入加载。' } else { '内容未变化，GitHub 已是最新。' }
     } catch { [void][Windows.Forms.MessageBox]::Show($form, $_.Exception.Message, '保存失败') }
 })
 $import.Add_Click({
